@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MPD – A (public standalone)</title>
+<script src="../_shared/jspsych.js"></script>
+<script src="../_shared/plugins/plugin-survey-text.js"></script>
+<script src="../_shared/plugins/plugin-fullscreen.js"></script>
+<script src="../_shared/plugins/plugin-instructions.js"></script>
+<script src="../_shared/plugins/plugin-html-keyboard-response.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_Practice.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_A.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_B.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_C.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_D.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_E.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_F.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_G.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_H.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_I.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_J.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_K.js"></script>
+<script src="./stimulus/1_exp1_metaphor_production_L.js"></script>
+<script src="../_shared/public_finish.js"></script>
+<link rel="stylesheet" href="../_shared/css/jspsych.css">
+</head>
+<body></body>
+<script>
+
+if (typeof initJsPsych !== 'function' || ![typeof jsPsychSurveyText !== 'undefined',typeof jsPsychFullscreen !== 'undefined',typeof jsPsychInstructions !== 'undefined',typeof jsPsychHtmlKeyboardResponse !== 'undefined'].every(Boolean)) {
+  document.body.innerHTML = '<p style="margin:2rem;font-family:sans-serif">jsPsych本体またはプラグインがありません。Materials/_shared/README.md の手順に従って配置してください。</p>';
+  throw new Error('Missing local jsPsych dependency; see Materials/_shared/README.md');
+}
+// Public standalone adaptation: 1_exp1_metaphor_production_v0.3(2).html.
+// nsymを参考に、ユーザが別のタブ位切り替えた/別のアプリにフォーカスを移したなどの場合に発生するblurを実験中監視
+    // Blur監視変数の宣言
+    let counterWindowBlur = 0;
+    let isBlurMonitoringActive = true;
+
+    // blurが発生した時の処理
+    // デバッグ時はコメントアウト
+    window.addEventListener("blur", () => {
+        if (!isBlurMonitoringActive) return;
+        counterWindowBlur++;
+        jsPsych.data.addProperties({ counterWindowBlur: counterWindowBlur }); // jsPsychデータに反映
+        alert("⚠️ 実験画面から離れました。\nブラウザを切り替えないでください。\n実験画面に戻って課題を続けてください。");
+    });
+
+    // settingを引数として、都度stimを吐く
+    const createTrial = (setting) => {
+        // 入力時間を記録する変数（クロージャ）
+        const focusStart = {};
+        const totalFocusTime = {};
+
+        // v.12で「呈示される文が複数の特徴を含む場合は、それらすべてを適切に言い換える表現を考えて回答してください。」を追記
+        const trial = {
+            type: jsPsychSurveyText,
+            preamble:
+                `<p> 画面上部に呈示された文の主題と特徴を適切に言い換える比喩表現を、空欄 (【　　　】）に入れるのに適切な名詞で最低2個、最大5個書いてください。<br>`+
+                `呈示される文が複数の特徴を含む場合は、それらすべてを適切に言い換える表現を考えて回答してください。<br>`+
+                `名詞は思いついた順に、上の回答欄から順に書いてください。<br><br>`+
+                `${setting.Sentence}<br><br>`+
+                `言い換え: ${setting.Topic}は【　　　】だ`,
+            questions: [
+                {prompt: "", name: 'noun1', placeholder: "名詞1（回答必須）", required: true},
+                {prompt: "", name: 'noun2', placeholder: "名詞2（回答必須）", required: true},
+                {prompt: "", name: 'noun3', placeholder: "名詞3", required: false},
+                {prompt: "", name: 'noun4', placeholder: "名詞4", required: false},
+                {prompt: "", name: 'noun5', placeholder: "名詞5", required: false},
+            ],
+            button_label: '次へ',
+            data: {
+                task: 'metaphor_production',
+                metaphor: setting.stim,
+            },
+
+            on_load: (data) => {
+                //enterkeyの無効化
+                //ref: https://tutorial.eyehunts.com/js/disable-enter-key-on-an-input-field-in-javascript-example-code/
+                document.addEventListener('keypress', function (e) {
+                    if (e.keyCode === 13 || e.which === 13) {
+                        e.preventDefault();
+                        return false;
+                    }       
+                });
+
+                //focusがボタンに当たっていると、enterキーで進んでしまうため、外す
+                const focused_elem = document.activeElement;
+                focused_elem.blur();
+
+                // === 入力欄を取得 ===
+                // jsPsychSurveyTextは input または textarea を使用することがある
+                const inputs = document.querySelectorAll(
+                    '.jspsych-survey-text-question input, .jspsych-survey-text-question textarea'
+                );
+
+                inputs.forEach((input, i) => {
+                    const name = `noun${i + 1}`;
+                    focusStart[name] = null;
+                    totalFocusTime[name] = 0;
+
+                    // フォーカスされた時刻を記録
+                    input.addEventListener('focus', () => {
+                        focusStart[name] = performance.now();
+                    });
+
+                    // フォーカスが外れた時に経過時間を加算
+                    input.addEventListener('blur', () => {
+                        if (focusStart[name] !== null) {
+                            const elapsed = performance.now() - focusStart[name];
+                            totalFocusTime[name] += elapsed;
+                            focusStart[name] = null;
+                        }
+                    });
+                });
+            },
+
+            on_finish: (data) => {
+                // === 残っているフォーカスの取りこぼしを防ぐ ===
+                if (document.activeElement) {
+                    document.activeElement.blur();
+                }
+
+                //記録するべきデータ
+                data.Group = setting.Group;
+                data.ID = setting.ID;
+                data.RID = setting.RID;
+                data.Condition = setting.Condition;
+                data.Topic = setting.Topic;
+                data.Sentence = setting.Sentence;
+                //参加者の回答
+                data.noun1 = jsPsych.data.get().last(1).values()[0].response.noun1;
+                data.noun2 = jsPsych.data.get().last(1).values()[0].response.noun2;
+                data.noun3 = jsPsych.data.get().last(1).values()[0].response.noun3;
+                data.noun4 = jsPsych.data.get().last(1).values()[0].response.noun4;
+                data.noun5 = jsPsych.data.get().last(1).values()[0].response.noun5;
+
+                // === 入力時間の最終更新と格納 ===
+                Object.keys(totalFocusTime).forEach((name) => {
+                    if (focusStart[name] !== null) {
+                        // 最後のフォーカス中の時間を加算
+                        totalFocusTime[name] += performance.now() - focusStart[name];
+                        focusStart[name] = null;
+                    }
+                    // dataに格納（ミリ秒単位）
+                    data[`RT_${name}`] = totalFocusTime[name];
+                });
+                //console.log(jsPsych.data.get().last(1).values()[0].response.intp1);
+            },
+        };
+        return trial;
+    };
+
+    // Public: choose a stimulus list without participant identifiers. Default A.
+    const part_condition = (new URLSearchParams(location.search).get('part_condition') || 'A').toUpperCase();
+    if (!/^[A-L]$/.test(part_condition)) throw new Error('part_condition must be A–L.');
+    const jsPsych = initJsPsych({on_finish: () => {
+        isBlurMonitoringActive = false;
+        showPublicCompletion(jsPsych, 'studyA_production.csv');
+    }});
+    jsPsych.data.addProperties({part_condition, counterWindowBlur});
+    //実験開始時間の記録
+    const ex_start_time = new Date();
+    const ex_start_time_text = ex_start_time.getFullYear()+"/"+(ex_start_time.getMonth()+1)+"/"+ex_start_time.getDate()+ " "+ ex_start_time.getHours()+":"+("0" + ex_start_time.getMinutes()).slice(-2)+":"+("0" + ex_start_time.getSeconds()).slice(-2);
+    jsPsych.data.addProperties({"StartTime":ex_start_time_text});//参加者情報に格納
+
+    // 実験画面を全画面表示にする
+    // フルスクリーンで実験を始める
+
+    const FullScreen = {
+        type: jsPsychFullscreen,
+        fullscreen_mode: true,
+        message:"これから実験を始めます。実験はフルスクリーンで行われます。<br>"+
+        "（フルスクリーン非対応ブラウザの場合を除く）<br>"+
+        "*<b>なお、実験を途中でやめる場合のみ、Escキーを押すことでフルスクリーンを解除することができます。</b><br><br>"+
+        "*<b>また、実験中に他のインターネット画面を開く/他のアプリケーションを開くなど、実験に関連しない活動を行うと警告が出て、<br>"+
+        "*実験中は課題に集中していただきますようお願いいたします。</b><br><br>"+
+        "「次へ」ボタンを押すと次に進みます。<br><br>",
+        button_label:"次へ",
+        delay_after:1000
+    };
+
+    // 教示文を呈示
+    // v.12で「呈示される文が複数の特徴を含む場合は、それらすべてを適切に言い換える表現を考えて回答してください。」を追記
+    // v.12で「皮肉は〜」を「知識は〜（アクセサリーのようだ）」に修正
+    const task_inst = [
+        `
+            <p style="text-align: left">※普段、パソコンを使って文字を入力する時のように、手をキーボードにおいて課題に取り組んでください。</p>
+            <p style="text-align: left"><b>※以降の課題において、生成AIの利用を禁じます。</b></p>
+            <p style="text-align: left"><b>※また、実験中に他のインターネット画面を開く/他のアプリケーションを開くなど実験に関連しない活動を行わないでください。</b></p>
+            <p><br></p>
+            <p style="text-align: left">本研究における、あなたの現在の課題を太字で示しています。</p>
+            <ul style="text-align: left;">
+            <li style='color:gray'>あなた自身についての質問 (所要時間：3分程度)</li>
+            <li><b>比喩産出課題（所要時間: 25~30分程度）</b></li>
+            </ul>
+        `,
+        `
+            <p style="text-align: left">これから、あなたには比喩産出課題を行っていただきます。</p>
+            <p style="text-align: left"><b>比喩産出課題では、画面上部に呈示される文を他の人に説明する上で適切に言い換える比喩表現を考えて、<br>
+                呈示された「言い換え」に続く形で空欄 (【　　　】）に入れるのに適切な名詞を最低2個、最大5個回答していただきます。</b></p>
+            <p><br></p>
+            <p style="text-align: left">ここで比喩表現とは、あるもの(例:知識は<u>価値があり、身につけるものだ</u>)を別のもの(例:知識は<u>アクセサリー</u>だ)にたとえて伝える表現のことを指します。</p>
+            <p><br></p>
+            <p style="text-align: left">たとえば、「知識は価値があり、身につけるものだ」という文が画面上部に呈示されている場合、<br>
+                「言い換え: 知識は【　　　】だ」に続く形で、【　　　】に入る語を、「アクセサリー」「腕時計」「財布」のように名詞で、<br>
+                それぞれ画面下部のテキストボックスにそれぞれ回答してください。</p>
+        `,
+        `
+            <p style="text-align: left">呈示される文は複数の特徴(例:「知識は価値があり、身につけるものだ」であれば、「価値があり」「身につけるものだ」が特徴)を含む場合もあります。</p>
+            <p style="text-align: left">この場合は、それらすべてを適切に言い換える表現を考えて回答してください。</p>
+            <p><br></p>
+            <p style="text-align: left">また、それぞれの文は独立している(すなわち、以前の質問で出てきた内容とは関係がない)と考えてください。</p>
+        `,
+        `
+            <p style="text-align: left">次の画面から、あなたには練習問題に3問取り組んでいただきます。</p>
+            <p><br></p>
+            <p style="text-align: left">これまでの教示でわからないところがあれば「前へ」ボタンを押して内容を確認してください。</p>
+            <p style="text-align: left"><b>なお、これ以降 (練習試行と本番試行)では教示の確認をすることはできないので、「次へ」ボタンを押す前に十分に教示を確認してください。</b></p>
+            <p><br></p>
+            <p style="text-align: left">これまでの教示を理解でき、課題の準備ができましたら「次へ」ボタンを押して練習問題をはじめてください。</p>
+        `
+    ];
+
+    const task_inst_tl = {
+        type: jsPsychInstructions,
+        pages: task_inst,
+        show_clickable_nav: true,
+        button_label_previous: "前へ",
+        button_label_next: "次へ",
+        data: { task: 'task_inst_tl' },
+    };
+
+    //練習試行の準備
+    const practice_trials = practice_trials_settings.map((s) => createTrial(s));
+    const practice_trials_tl = {timeline: practice_trials};
+
+    //本番前教示
+    const pre_main_inst = [
+        `
+            <p style="text-align: left">1つ目の「人生は何が起こるかわからない」では、「旅」や「くす玉」や「玉手箱」などの名詞が適切な言い換えだと考えられます。</p>
+            <p style="text-align: left">2つ目の「恋は苦しく、離れられず、どこに行くかわからない」では、「病気」や「家族」や「一人旅」などの名詞が適切な言い換えだと考えられます。</p>
+            <p style="text-align: left">3つ目の「酒は依存し、おぼれ、離れられない」では、「麻薬」や「タバコ」や「コーヒー」などの名詞が適切な言い換えだと考えられます。</b></p>
+            <p><br></p>
+            <p style="text-align: left">次のページから本番に移ります。</p>
+            <p style="text-align: left">休憩を取る場合は、この画面で取るようにしてください。</p>
+            <p><br></p>
+            <p style='text-align:left'>以上の教示を理解したら「本番に進む」ボタンを押して、本番に取り組んでください。</p>
+        `
+    ]
+
+    // 本番前教示のタイムライン
+    const pre_main_inst_tl = {
+        type: jsPsychInstructions,
+        pages: pre_main_inst,
+        show_clickable_nav: true,
+        button_label_previous: "前へ",
+        button_label_next: "本番に進む",
+        data: { task: 'pre_main_inst_tl' },
+    };
+
+    // main_trialsが条件分岐するように修正
+    //ref: https://qiita.com/talog/items/ea7ff725dd02319f912b
+    const main_trials = (() => {
+        switch (part_condition) {
+            case "A": return trials_settings_A.map((s) => createTrial(s));
+            case "B": return trials_settings_B.map((s) => createTrial(s));
+            case "C": return trials_settings_C.map((s) => createTrial(s));
+            case "D": return trials_settings_D.map((s) => createTrial(s));
+            case "E": return trials_settings_E.map((s) => createTrial(s));
+            case "F": return trials_settings_F.map((s) => createTrial(s));
+            case "G": return trials_settings_G.map((s) => createTrial(s));
+            case "H": return trials_settings_H.map((s) => createTrial(s));
+            case "I": return trials_settings_I.map((s) => createTrial(s));
+            case "J": return trials_settings_J.map((s) => createTrial(s));
+            case "K": return trials_settings_K.map((s) => createTrial(s));
+            case "L": return trials_settings_L.map((s) => createTrial(s));
+            default : console.log("main trial: file load failed");
+        }
+    })();
+    const main_trials_tl = {timeline: jsPsych.randomization.repeat(main_trials, 1)};// 本番試行はランダム化
+
+    const debrief = {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus:
+            '<p>これで実験は終了です。お疲れ様でした。<br>' +
+            'スペースキーを押して終了してください。</p>',
+        choices: [' '],
+        data: { task: 'debrief' },
+
+        on_finish:function(data){
+            //実験が終わった時間
+            const ex_finish_time = new Date();
+            const ex_finish_time_text = ex_finish_time.getFullYear()+"/"+(ex_finish_time.getMonth()+1)+"/"+ex_finish_time.getDate()+ " "+ ex_finish_time.getHours()+":"+("0" + ex_finish_time.getMinutes()).slice(-2)+":"+("0" + ex_finish_time.getSeconds()).slice(-2);
+            jsPsych.data.addProperties({"EndTime":ex_finish_time_text});//参加者情報に格納
+        }
+    };
+
+    //timelineでいい感じにする。
+    jsPsych.run([
+        FullScreen,
+        task_inst_tl,
+        practice_trials_tl,
+        pre_main_inst_tl,
+        main_trials_tl,
+        debrief]
+    );
+
+  </script>
+</html>

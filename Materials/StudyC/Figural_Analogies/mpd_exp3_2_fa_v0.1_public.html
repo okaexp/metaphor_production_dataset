@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MPD – FA (public standalone)</title>
+<script src="../../_shared/jspsych.js"></script>
+<script src="../../_shared/plugins/plugin-preload.js"></script>
+<script src="../../_shared/plugins/plugin-html-button-response.js"></script>
+<script src="../../_shared/plugins/plugin-html-keyboard-response.js"></script>
+<script src="../../_shared/plugins/plugin-fullscreen.js"></script>
+<script src="../../_shared/plugins/plugin-instructions.js"></script>
+<script src="./imak_blum_holling_23/stim_dat_jspsych_under_three_rules_is_correct_ascending_eleven.js"></script>
+<script src="./imak_blum_holling_23/stim_dat_jspsych_practice_two.js"></script>
+<script src="../../_shared/public_finish.js"></script>
+<link rel="stylesheet" href="../../_shared/css/jspsych_figural_analogy_rm_nai_wakaranai.css">
+</head>
+<body></body>
+<script>
+
+if (typeof initJsPsych !== 'function' || ![typeof jsPsychPreload !== 'undefined',typeof jsPsychHtmlButtonResponse !== 'undefined',typeof jsPsychHtmlKeyboardResponse !== 'undefined',typeof jsPsychFullscreen !== 'undefined',typeof jsPsychInstructions !== 'undefined'].every(Boolean)) {
+  document.body.innerHTML = '<p style="margin:2rem;font-family:sans-serif">jsPsych本体またはプラグインがありません。Materials/_shared/README.md の手順に従って配置してください。</p>';
+  throw new Error('Missing local jsPsych dependency; see Materials/_shared/README.md');
+}
+// Public standalone adaptation: mpd_exp3_2_fa_v0.1(1).html.
+// nsymを参考に、ユーザが別のタブ位切り替えた/別のアプリにフォーカスを移したなどの場合に発生するblurを実験中監視
+    // Blur監視変数の宣言
+    let counterWindowBlur = 0;
+
+    // グローバル部分
+    let isBlurMonitoringActive = true;
+
+    window.addEventListener("blur", () => {
+
+        if (!isBlurMonitoringActive) {
+            return;
+        }
+
+        counterWindowBlur++;
+
+        jsPsych.data.addProperties({
+            counterWindowBlur: counterWindowBlur
+        });
+
+        alert(
+            "⚠️ 実験画面から離れました。\n" +
+            "ブラウザを切り替えないでください。\n" +
+            "実験画面に戻って課題を続けてください。"
+        );
+    });
+
+    // Public standalone completion. No external survey, upload or identifier.
+    const jsPsych = initJsPsych({on_finish: () => {
+        isBlurMonitoringActive = false;
+        showPublicCompletion(jsPsych, 'studyC_FA.csv');
+    }});
+    jsPsych.data.addProperties({counterWindowBlur});
+    //実験開始時間の記録
+    const ex_start_time = new Date();
+    const ex_start_time_text = ex_start_time.getFullYear()+"/"+(ex_start_time.getMonth()+1)+"/"+ex_start_time.getDate()+ " "+ ex_start_time.getHours()+":"+("0" + ex_start_time.getMinutes()).slice(-2)+":"+("0" + ex_start_time.getSeconds()).slice(-2);
+    jsPsych.data.addProperties({"StartTime":ex_start_time_text});//参加者情報に格納
+
+    //実験画面を全画面表示にする
+    //フルスクリーンで実験を始める
+    const FullScreen = {
+        type: jsPsychFullscreen,
+        fullscreen_mode: true,
+        message:"これから実験を始めます。実験はフルスクリーンで行われます。<br>"+
+        "（フルスクリーン非対応ブラウザの場合を除く）<br>"+
+        "*なお、実験を途中でやめる場合は、Escキーを押すことでフルスクリーンを解除することができます。<br><br>"+
+        "「次へ」ボタンを押すと次に進みます。<br><br>",
+        button_label:"次へ",
+        delay_after:1000,
+        data: {
+          task: "FullScreen"
+        },
+    };
+
+    // v0.21からの変更点: 刺激はjsファイルから読み込むように変更。stim_dat_jspsych_under_three_rules.jsを参照。
+    const stim_dat = stim_dat_jspsych_under_three_rules; // 刺激データはstim_dat_jspsych_under_three_rules_is_correct.jsから読み込む
+    const stim_dat_practice = stim_dat_jspsych_practice; // 練習刺激データはstim_dat_jspsych_practice.jsから読み込む
+
+  // v0.21: practiceも追加
+  const preload = {
+    type: jsPsychPreload,
+    images: [
+      ...stim_dat.flatMap(s => [
+        s.a, s.b, s.c,
+        s.op1, s.op2, s.op3, s.op4,
+        s.op5, s.op6, s.op7, s.op8
+      ]),
+      ...stim_dat_practice.flatMap(s => [
+        s.a, s.b, s.c,
+        s.op1, s.op2, s.op3, s.op4,
+        s.op5, s.op6, s.op7, s.op8
+      ])
+    ]
+  };
+
+    // v0.2: 教示の追加
+    const fa_instructions = {
+      type: jsPsychInstructions,
+      pages: [
+        `
+          <p style='text-align: left'><b>※以降の課題において、生成AIの利用を禁じます。</b></p>
+          <p style='text-align: left'><b>※また、実験中に他のインターネット画面を開く/他のアプリケーションを開くなど実験に関連しない活動を行わないでください。</b></p>
+          <p><br></p>
+          <p style='text-align: left'>本研究における、あなたの現在の課題を太字で示しています。</p>
+          <ul style='text-align: left;'>
+          <li style='color:gray'>あなた自身についての質問 (所要時間：2分程度)</li>
+          <li style='color:gray'>図形の一部を埋める課題（所要時間: 10~13分程度）</li>
+          <li><b>図形の規則を当てはめる課題（所要時間: 10~13程度）</b></li>
+          <li>知っている名詞を列挙する課題1（所要時間: 2分程度）</li>
+          <li>知っている名詞を列挙する課題2（所要時間: 2分程度）</li>
+          <li>単語間の関係性を説明する課題（所要時間: 5~10分程度）</li>
+          <li>単語の意味を説明する課題（所要時間: 5~10分程度）</li>
+          </ul>
+        `,
+        `
+        <div class="instruction-page">
+          <h2>図形推理課題</h2>
+          <p>これから、図形の関係を考えて答える課題を行います。</p>
+          <p>画面には、次のような形で図形が表示されます。</p>
+
+          <div class="instruction-formula">
+            A : B :: C : ?
+          </div>
+
+          <p>これは「AがBに変化するのと同じように、Cが何に変化するか」を考える課題です。</p>
+
+          <p>たとえば、AからBへの変化として、図形の回転、反転、一部の変化、点の移動などが含まれることがあります。</p>
+          <p>その変化の規則を見つけて、Cに同じ規則を当てはめたときに最も適切な図形を選んでください</p>
+        </div>
+        `,
+
+        `
+        <div class="instruction-page">
+          <h2>回答方法</h2>
+
+          <p>
+            各問題では、上部に
+          </p>
+
+          <div class="instruction-formula">
+            A : B :: C : ?
+          </div>
+
+          <p>
+            が表示され、その下に選択肢が表示されます。
+          </p>
+
+          <p>
+            選択肢の中から、<strong>Cに同じ規則を当てはめたときに最も適切だと思う図形</strong>を1つクリックしてください。
+          </p>
+        </div>
+        `,
+
+        `
+        <div class="instruction-page">
+          <h2>注意点</h2>
+
+          <p>
+            回答は1問につき1つだけ選んでください。<br>
+            一度選ぶと、次の問題に進みます。<br>
+            正確に答えることを意識してください。
+          </p>
+
+          <p>
+            はじめに練習問題を行います。練習問題では、課題の形式に慣れることを目的としています。
+          </p>
+
+          <p>
+            準備ができたら、「次へ」を押して、練習問題に進んでください。
+          </p>
+        </div>
+        `
+      ],
+      show_clickable_nav: true,
+      button_label_previous: "戻る",
+      button_label_next: "次へ",
+      data: {
+        task: "fa_instructions"
+      },
+    };
+
+    // v0.31追加
+    function createStemHtml(s) {
+      return `
+        <div class="imak-stem">
+          <div class="imak-stem-item">
+            <div class="imak-stem-label">A</div>
+            <img src="${s.a}">
+          </div>
+
+          <span class="imak-symbol">:</span>
+
+          <div class="imak-stem-item">
+            <div class="imak-stem-label">B</div>
+            <img src="${s.b}">
+          </div>
+
+          <span class="imak-symbol">::</span>
+
+          <div class="imak-stem-item">
+            <div class="imak-stem-label">C</div>
+            <img src="${s.c}">
+          </div>
+
+          <span class="imak-symbol">:</span>
+
+          <div class="imak-stem-item">
+            <div class="imak-stem-label">D</div>
+            <span class="imak-question">?</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const fa_instructions_pre_main = {
+      type: jsPsychInstructions,
+      pages: [
+        `
+        <div class="instruction-page">
+          <h2>本番前教示</h2>
+          <p>これから、以降では本番に取り組んでもらいます。</p>
+          <p>本番でも練習と同様に、AからBへの変化として、図形の回転、反転、一部の変化、点の移動などが含まれることがあります。</p>
+          <p>その変化の規則を見つけて、Cに同じ規則を当てはめたときに最も適切な図形を選んでください</p>
+          <p><br></p>
+          <p>本番では、複数の規則が同時に適用された図形が提示されることがあります。そういった場合は、すべての規則を考慮して、Cに同じ規則を当てはめたときに最も適切な図形を選んでください。</p>
+          <p>なお、本番は11問あります。</p>
+          <p><br></p>
+          <p>準備ができたら「本番へ進む」を押して、本番を始めてください。</p>
+        </div>
+        `,
+      ],
+      show_clickable_nav: true,
+      button_label_previous: "戻る",
+      button_label_next: "本番へ進む",
+      data: {
+        task: "fa_instructions_pre_main"
+      },
+    };
+
+    // v0.22: 練習試行のフィードバックを整理する
+    // v0.3: trial_durationはnull, space keyでフィードバックを遷移
+    // 　- 説明を理解したらスペースキーを押して次に進んでください。と追加
+    const fa_trials_practice = stim_dat_practice.flatMap(s => {
+
+      const practice_trial = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `
+          <div class="imak-trial-container">
+            ${createStemHtml(s)}
+
+            <p class="imak-instruction">正しいと思う図形を選んでください。</p>
+          </div>
+        `,
+        choices: [
+          `<img src="${s.op1}">`,
+          `<img src="${s.op2}">`,
+          `<img src="${s.op3}">`,
+          `<img src="${s.op4}">`,
+          `<img src="${s.op5}">`,
+          `<img src="${s.op6}">`,
+          `<img src="${s.op7}">`,
+          `<img src="${s.op8}">`
+        ],
+        button_html: `<button class="jspsych-btn fa-choice">%choice%</button>`,
+        data: {
+          task: "figural_analogy_practice",
+          item_id: s.item_id,
+          item_name: s.item_name,
+          trial_type: s.trial_type,
+          rule_type: s.rule_type,
+          correct_option: Number(s.correct_option)
+        },
+        on_finish: function(data) {
+          data.selected_option = data.response + 1;
+          data.correct = (data.selected_option === Number(data.correct_option)) ? 1 : 0;
+        }
+      };
+
+      // v0.3: trial_durationをnull, choicesをspaceに, response_ends_trialをtrueに
+      const feedback_trial = {
+        type: jsPsychHtmlKeyboardResponse,
+        choices: ' ',
+        trial_duration: null,
+        response_ends_trial: true,
+        stimulus: function() {
+
+          const last = jsPsych.data.get().last(1).values()[0];
+
+          const selected_option = Number(last.selected_option);
+          const correct_option = Number(s.correct_option);
+          const is_correct = selected_option === correct_option;
+
+          const rule_feedback = {
+            trap_rot: "この問題では、AからBへの変化として、台形が回転しています。<br>Cにも同じ変化を当てはめると、緑の枠で示した図形になります。<br><b><u>説明を理解したらスペースキーを押して次に進んでください。</b></u>",
+            mirror: "この問題では、AからBへの変化として、主要な図形が回転しています。<br>Cにも同じ変化を当てはめると、緑の枠で示した図形になります。<br><b><u>説明を理解したらスペースキーを押して次に進んでください。</b></u>",
+            subtract: "この問題では、AからBへの変化として、線分が削除されています。<br>Cにも同じ変化を当てはめると、緑の枠で示した図形になります。<br><b><u>説明を理解したらスペースキーを押して次に進んでください。</b></u>"
+          };
+
+          const rule_message = rule_feedback[s.rule_type] || 
+            "AからBへの変化と同じ規則をCに当てはめると、緑の枠で示した図形になります。";
+
+          const option_imgs = [
+            s.op1, s.op2, s.op3, s.op4,
+            s.op5, s.op6, s.op7, s.op8
+          ];
+
+          const option_html = option_imgs.map((src, idx) => {
+            const option_number = idx + 1;
+
+            let option_class = "feedback-option";
+
+            if (option_number === correct_option) {
+              option_class += " feedback-correct-option";
+            }
+
+            if (!is_correct && option_number === selected_option) {
+              option_class += " feedback-selected-wrong-option";
+            }
+
+            return `
+              <div class="${option_class}">
+                <img src="${src}">
+              </div>
+            `;
+          }).join("");
+
+          const message = is_correct
+            ? `<div class="feedback-message feedback-correct">正解！</div>`
+            : `<div class="feedback-message feedback-incorrect">不正解！ 正解は${correct_option}番です。</div>`;
+
+          const selected_message = is_correct
+            ? `<div class="feedback-submessage">正しい選択肢を選べています。</div>`
+            : `<div class="feedback-submessage">赤い枠があなたの選択、緑の枠が正解です。</div>`;
+
+          return `
+            <div class="imak-trial-container">
+
+              <div class="feedback-stem">
+                ${createStemHtml(s)}
+              </div>
+
+              ${message}
+
+              <div class="feedback-rule-message">
+                ${rule_message}
+              </div>
+
+              ${selected_message}
+
+              <div class="feedback-options">
+                ${option_html}
+              </div>
+
+            </div>
+          `;
+        },
+        data: {
+          task: "figural_analogy_practice_feedback",
+          item_id: s.item_id,
+          item_name: s.item_name,
+          trial_type: "practice_feedback",
+          rule_type: s.rule_type,
+          correct_option: Number(s.correct_option)
+        }
+      };
+
+      return [practice_trial, feedback_trial];
+    });
+
+    const fa_trials = stim_dat.map(s => {
+    return {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `
+          <div class="imak-trial-container">
+            ${createStemHtml(s)}
+
+            <p class="imak-instruction">正しいと思う図形を選んでください。</p>
+          </div>
+        `,
+        choices: [
+            `<img src="${s.op1}">`,
+            `<img src="${s.op2}">`,
+            `<img src="${s.op3}">`,
+            `<img src="${s.op4}">`,
+            `<img src="${s.op5}">`,
+            `<img src="${s.op6}">`,
+            `<img src="${s.op7}">`,
+            `<img src="${s.op8}">`,
+        ],
+        button_html: `<button class="jspsych-btn fa-choice">%choice%</button>`,
+        data: {
+          task: "figural_analogy_main",
+          item_id: s.item_id,
+          correct_option: s.correct_option
+          },
+          on_finish: function(data) {
+          // jsPsychHtmlButtonResponseのresponseは0始まり
+          data.selected_option = data.response + 1;
+
+          // 1〜8 = 図形選択肢, 9 = No answer is correct, 10 = I don't know
+          // INTで返す
+          data.correct = (data.selected_option === data.correct_option) ? 1 : 0;
+        }
+    };
+    });
+
+    const debrief = {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus:
+              "<p style='text-algin:left'>これで実験は終了です。お疲れ様でした。</p>" +
+              "<p style='text-algin:left'>スペースキーを押して終了してください。</p>",
+        choices: [' '],
+        data: { task: 'fa_debrief' },
+        on_finish:function(data){
+          
+            // blurの終了
+            isBlurMonitoringActive = false;
+
+            //実験が終わった時間
+            const ex_finish_time = new Date();
+            const ex_finish_time_text = ex_finish_time.getFullYear()+"/"+(ex_finish_time.getMonth()+1)+"/"+ex_finish_time.getDate()+ " "+ ex_finish_time.getHours()+":"+("0" + ex_finish_time.getMinutes()).slice(-2)+":"+("0" + ex_finish_time.getSeconds()).slice(-2);
+            jsPsych.data.addProperties({"EndTime":ex_finish_time_text});//参加者情報に格納
+        }
+    };
+
+    const timeline = [preload, FullScreen, fa_instructions, ...fa_trials_practice, fa_instructions_pre_main, ...fa_trials, debrief];
+
+    jsPsych.run(timeline);
+
+  </script>
+</html>

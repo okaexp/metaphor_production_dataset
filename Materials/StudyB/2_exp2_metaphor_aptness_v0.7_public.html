@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MPD – B (public standalone)</title>
+<script src="../_shared/jspsych.js"></script>
+<script src="../_shared/plugins/plugin-survey-html-form.js"></script>
+<script src="../_shared/plugins/plugin-fullscreen.js"></script>
+<script src="../_shared/plugins/plugin-instructions.js"></script>
+<script src="../_shared/plugins/plugin-html-keyboard-response.js"></script>
+<script src="./stimulus/main_trials.js"></script>
+<script src="../_shared/public_finish.js"></script>
+<link rel="stylesheet" href="../_shared/css/jspsych.css">
+</head>
+<body></body>
+<script>
+
+if (typeof initJsPsych !== 'function' || ![typeof jsPsychSurveyHtmlForm !== 'undefined',typeof jsPsychFullscreen !== 'undefined',typeof jsPsychInstructions !== 'undefined',typeof jsPsychHtmlKeyboardResponse !== 'undefined'].every(Boolean)) {
+  document.body.innerHTML = '<p style="margin:2rem;font-family:sans-serif">jsPsych本体またはプラグインがありません。Materials/_shared/README.md の手順に従って配置してください。</p>';
+  throw new Error('Missing local jsPsych dependency; see Materials/_shared/README.md');
+}
+// Public standalone adaptation: 2_exp2_metaphor_aptness_v0.7(4).html.
+// nsymを参考に、ユーザが別のタブ位切り替えた/別のアプリにフォーカスを移したなどの場合に発生するblurを実験中監視
+    // Blur監視変数の宣言
+    let counterWindowBlur = 0;
+    let isBlurMonitoringActive = true;
+
+    // blurが発生した時の処理
+    // デバッグ時はコメントアウト
+    window.addEventListener("blur", () => {
+        if (!isBlurMonitoringActive) return;
+        counterWindowBlur++;
+        jsPsych.data.addProperties({ counterWindowBlur: counterWindowBlur }); // jsPsychデータに反映
+        alert("⚠️ 実験画面から離れました。\nブラウザを切り替えないでください。\n実験画面に戻って課題を続けてください。");
+    });
+
+
+    // v0.61: survey-html-form の1ページ分回答を、1回答1行に展開する関数
+    // 方針A: 比喩課題以外のtrialも保存する
+    function flattenJsPsychDataRows(raw_rows){
+        const flattened_rows = [];
+
+        raw_rows.forEach((row) => {
+            const is_matrix_trial =
+                row.trial_type === "survey-html-form" &&
+                typeof row.task === "string" &&
+                row.task.indexOf("MPD_B_matrix_rating") === 0;
+
+            // v0.7:
+            // 比喩課題以外の trial も保存する。
+            // ただし、jsPsych.data.addProperties() で追加した
+            // CondGID は保持する。
+            if (!is_matrix_trial) {
+
+                const new_row = {
+                    ...row,
+
+                    trial_category: "non_matrix",
+
+                    item_index_in_page: null,
+                    item_name: null,
+                    reference_sentence: null,
+                    sentence: null,
+
+                    // 刺激情報は non-matrix trial には存在しないため null
+                    StimID: null,
+                    ID: null,
+                    RID: null,
+                    part_condition: null,
+                    GID: null,
+
+                    // ★重要★
+                    // row に入っている CondGID を保持する
+                    CondGID: row.CondGID,
+
+                    Condition: null,
+                    Topic: null,
+                    Sentence: null,
+                    noun_sep_final: null,
+                    freq_bin: null,
+
+                    // non-matrix trial では response は JSON文字列として保存
+                    response: row.response === undefined
+                        ? null
+                        : JSON.stringify(row.response),
+
+                    rating: null,
+                    trial_type_original: row.trial_type,
+
+                    raw_response_json:
+                        row.response === undefined
+                            ? null
+                            : JSON.stringify(row.response)
+                };
+
+                delete new_row.items;
+
+                flattened_rows.push(new_row);
+
+                return;
+            }
+            
+            let response_obj = row.response;
+            let items_arr = row.items;
+
+            // CSV再読込時などに文字列化されていても扱えるようにする
+            if (typeof response_obj === "string") {
+                try {
+                    response_obj = JSON.parse(response_obj);
+                } catch (e) {
+                    response_obj = {};
+                }
+            }
+            if (typeof items_arr === "string") {
+                try {
+                    items_arr = JSON.parse(items_arr);
+                } catch (e) {
+                    items_arr = [];
+                }
+            }
+
+            if (!response_obj || !items_arr || !Array.isArray(items_arr)) {
+                return;
+            }
+
+            items_arr.forEach((item, item_index) => {
+                const item_name = item.name;
+                const raw_rating = Object.prototype.hasOwnProperty.call(response_obj, item_name)
+                    ? response_obj[item_name]
+                    : null;
+
+                // v0.61: matrix trial では rating を整数化
+                const rating = raw_rating === null || raw_rating === ""
+                    ? null
+                    : Number(raw_rating);
+
+                const new_row = {
+                    ...row,
+                    trial_category: "matrix",
+                    item_index_in_page: item_index,
+                    item_name: item_name,
+                    reference_sentence: item.reference_sentence,
+                    sentence: item.sentence,
+
+                    StimID: item.StimID,
+                    ID: item.ID,
+                    RID: item.RID,
+                    part_condition: item.part_condition,
+                    GID: item.GID,
+                    CondGID: item.CondGID,
+                    Condition: item.Condition,
+                    Topic: item.Topic,
+                    Sentence: item.Sentence,
+                    noun_sep_final: item.noun_sep_final,
+                    freq_bin: item.freq_bin,
+
+                    // v0.61: response はTEXT想定なので文字列でもよいが、matrixは見やすさ優先で数値文字列にする
+                    response: rating === null ? null : String(rating),
+                    rating: rating,
+                    trial_type_original: row.trial_type,
+                    raw_response_json: JSON.stringify(response_obj)
+                };
+
+                delete new_row.items;
+                flattened_rows.push(new_row);
+            });
+        });
+
+        return flattened_rows;
+    }
+
+    // 展開後データをCSV文字列に変換する関数
+    function convertRowsToCsv(rows){
+        if (!rows || rows.length === 0) {
+            return "";
+        }
+
+        const headers = Array.from(
+            rows.reduce((set, row) => {
+                Object.keys(row).forEach((key) => set.add(key));
+                return set;
+            }, new Set())
+        );
+
+        const escapeCsvValue = (value) => {
+            if (value === null || value === undefined) return "";
+            const string_value = typeof value === "string" ? value : JSON.stringify(value);
+            if (string_value.includes('"') || string_value.includes(",") || string_value.includes("\n")) {
+                return '"' + string_value.replace(/"/g, '""') + '"';
+            }
+            return string_value;
+        };
+
+        const lines = [];
+        lines.push(headers.join(","));
+        rows.forEach((row) => {
+            const line = headers.map((header) => escapeCsvValue(row[header])).join(",");
+            lines.push(line);
+        });
+
+        return lines.join("\n");
+    }
+
+    // 展開後データをローカル保存する関数（デバッグ用）
+    function downloadFlattenedCsv(filename, rows){
+        const csv_text = convertRowsToCsv(rows);
+        const blob = new Blob([csv_text], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+
+    // Public: choose a rating list. Default 1; 999 is the original short demo.
+    const targetCondGID = Number(new URLSearchParams(location.search).get('CondGID') || '1');
+    if (!Number.isInteger(targetCondGID) || !((targetCondGID >= 1 && targetCondGID <= 36) || targetCondGID === 999)) {
+        throw new Error('CondGID must be 1–36 or 999.');
+    }
+    const IS_MAIN = true;
+    const IS_DEBUG_CONDGID = targetCondGID === 999;
+    const effectiveCondGID = IS_DEBUG_CONDGID ? 1 : targetCondGID;
+    const jsPsych = initJsPsych({on_finish: () => {
+        isBlurMonitoringActive = false;
+        showPublicCompletion(jsPsych, 'studyB_aptness.csv', () => {
+            downloadFlattenedCsv('studyB_aptness.csv', flattenJsPsychDataRows(jsPsych.data.get().values()));
+        });
+    }});
+    jsPsych.data.addProperties({CondGID: effectiveCondGID, counterWindowBlur});
+    //実験開始時間の記録
+    const ex_start_time = new Date();
+    const ex_start_time_text = ex_start_time.getFullYear()+"/"+(ex_start_time.getMonth()+1)+"/"+ex_start_time.getDate()+ " "+ ex_start_time.getHours()+":"+("0" + ex_start_time.getMinutes()).slice(-2)+":"+("0" + ex_start_time.getSeconds()).slice(-2);
+    jsPsych.data.addProperties({"StartTime":ex_start_time_text});
+
+    //実験画面を全画面表示にする
+    const FullScreen = {
+        type: jsPsychFullscreen,
+        fullscreen_mode: true,
+        message:"これから実験を始めます。実験はフルスクリーンで行われます。<br>"+
+        "（フルスクリーン非対応ブラウザの場合を除く）<br>"+
+        "*なお、実験を途中でやめる場合は、Escキーを押すことでフルスクリーンを解除することができます。<br><br>"+
+        "「次へ」ボタンを押すと次に進みます。<br><br>",
+        button_label:"次へ",
+        delay_after:1000
+    };
+    
+    const debrief = {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus:
+              "<p style='text-align:left'>これで実験は終了です。お疲れ様でした。</p>" +
+              "<p style='text-align:left'>スペースキーを押して終了してください。</p>",
+        choices: [' '],
+        data: { task: 'debrief' },
+        on_finish:function(data){
+            const ex_finish_time = new Date();
+            const ex_finish_time_text = ex_finish_time.getFullYear()+"/"+(ex_finish_time.getMonth()+1)+"/"+ex_finish_time.getDate()+ " "+ ex_finish_time.getHours()+":"+("0" + ex_finish_time.getMinutes()).slice(-2)+":"+("0" + ex_finish_time.getSeconds()).slice(-2);
+            jsPsych.data.addProperties({"EndTime":ex_finish_time_text});
+        }
+    };
+
+    // 教示文を呈示
+    const task_inst = [
+        // v0.7: 楠見先生指摘事項解決 (実験プログラム (冒頭でキーボードとあるが、マウス操作中心だから削除)
+        `
+            <p style="text-align: left"><b>※以降の課題において、生成AIの利用を禁じます。</b></p>
+            <p style="text-align: left"><b>※また、実験中に他のインターネット画面を開く/他のアプリケーションを開くなど実験に関連しない活動を行わないでください。</b></p>
+            <p><br></p>
+            <p style="text-align: left">本研究における、あなたの現在の課題を太字で示しています。</p>
+            <ul style="text-align: left;">
+            <li style='color:gray'>あなた自身についての質問 (所要時間：3分程度)</li>
+            <li><b>比喩評価課題（所要時間: 20~30分程度）</b></li>
+            </ul>
+        `,
+        // v0.7: 内海先生指摘事項解決 (「この課題では、画面上部に言い換え元の文が呈示されます。」と表示されますが，実際は表の最左列に表示されます)
+        `
+            <p style='text-align:left;'>この課題では、画面下部に表が提示されます。。</p>
+            <p style='text-align:left;'><b>あなたの課題は、画面に提示される表において、「言い換え元の文 (例: 男は強く、怖い)」を言い換える際に、「言い換え先の比喩 (例: 男は狼だ)」がどのくらい適切であるかを<br>
+                「全く適切でない」から「非常に適切である」の7段階で回答することです。</b></p>
+            <p style='text-align:left;'><b>ここで、言い換え先の比喩が適切かどうかは、言い換え先の比喩がどのくらい言い換え元の文のそれぞれの特徴 (例: 強い, 怖い)を捉えているかで評価されます。</b></p>
+            <p style='text-align:left;'>次のページで、実例をご覧いただきながら説明します。</p>
+            <p><br><br></br>
+            <p style='text-align:left;'>以上の教示を理解したら「次へ」ボタンを押して、次に進んでください。</p>
+        `,
+        `
+            <p style='text-align:left'>実際の課題では以下のような画面が呈示されます。</p>
+            <p style='text-align:left'>この例であれば、「男は強く、怖い」という言い換え元の文に対しては「男は狼だ」という言い換え先の比喩が、<br>
+                「学力は必要ない」という言い換え元の文に対しては「学力は貨幣だ」という言い換え先の比喩が、<br>
+                それぞれがどのくらい適切な比喩であるかを回答するのが、あなたの課題になります。</p>
+            <img src='stimulus/images/instruction_2.png' width='750px' text-align='center'/>
+            <p><br></p>
+            <p style='text-align:left'>上図は、「男は強く、怖い」を「男は狼だ」は適切に言い換えており、「学力は必要ない」を「学力は貨幣だ」は不適切に言い換えているとあなたが判断した場合の回答例を示しています。</p>
+            <p style='text-align:left'>なお、この課題には正解-不正解はありませんので、あなたが思った通りにお答えください。</p>
+            <p><br></p>
+            <p style='text-align:left'>以上の教示を理解したら「次へ」ボタンを押して、次に進んでください。</p>
+        `,
+        `
+            <p style='text-align:left'>次のページでは、あなたが実際にこの課題を理解しているかを確認するための練習問題に取り組んでいただきます。</p>
+            <p style='text-align:left'>練習問題は4問呈示され、それぞれについて「適切である」か「適切でない」かの2択で回答いただきます。</p>
+            <p><br></p>
+            <p style='text-align:left'>以上の教示を理解したら「次へ」ボタンを押して、練習問題に取り組んでください。</p>
+        `
+    ];
+
+    const task_inst_tl = {
+        type: jsPsychInstructions,
+        pages: task_inst,
+        show_clickable_nav: true,
+        button_label_previous: "前へ",
+        button_label_next: "次へ",
+        data: { task: 'task_inst_tl' },
+    };
+
+    // 練習(7件法)前の教示の追加
+    const before_practice_trial_seven_inst = [
+        `
+            <p style='text-align:left'>
+                1つ目の例では、「人生は必ずうまく行く」を言い換える際に、「人生はギャンブルだ」は特徴（必ずうまく行く）を捉えていないため不適切と考えられます。<br>
+                2つ目の例では、「時間は貴重だ」を言い換える際に、「時間はお金だ」は特徴（貴重だ）を捉えているため適切と考えられます。<br>
+                3つ目の例では、「結婚は関係を冷やし、関係を破壊し、暗い」を言い換える際に、「結婚は容器だ」はこれらの特徴を捉えていないため不適切と考えられます。<br>
+                4つ目の例では、「知識は価値があり、身につけて、あればあるほど良い」を言い換える際に、「知識はアクセサリーだ」はこれらの特徴を捉えているため適切と考えられます。<br>
+            </p>
+            <p style='text-align:left'>次のページでは、今と同じ問題を、今度は本番と同様の7件法で回答してもらいます。<br></p>
+            <p style='text-align:left'>あなたには、画面に提示される表において、「言い換え元の文」を言い換える際に、「言い換え先の比喩」がどのくらい適切であるかを<br>
+                <u>「全く捉えていない」から「とても捉えている」の7段階で回答していただきます。</u><br>
+                以降の回答の際には、言い換え元の文の特徴を言い換え先の比喩がどのくらい捉えているかを段階的に評価してください。<br></p>
+            <p><br></p>
+            <p style='text-align:left'>以上の教示を理解したら「練習に進む」ボタンを押して、7件法での練習に取り組んでください。</p>
+        `
+    ];
+
+    const before_practice_trial_seven_inst_tl = {
+        type: jsPsychInstructions,
+        pages: before_practice_trial_seven_inst,
+        show_clickable_nav: true,
+        button_label_previous: "前へ",
+        button_label_next: "練習に進む",
+        data: { task: 'before_practice_trial_seven_inst_tl' },
+    };
+
+    const before_main_trial_inst = [
+        `
+            <p style='text-align:left'>次のページから本番に移ります<br></p>
+            <p style='text-align:left'><b>休憩を取る場合は、この画面で取り、本番（20分~30分）は集中して休まずに取り組んでください。</b><br></p>
+            <p><br></p>
+            <p style='text-align:left'>以上の教示を理解したら「本番に進む」ボタンを押して、本番に取り組んでください。</p>
+        `
+    ];
+
+    const before_main_trial_inst_tl = {
+        type: jsPsychInstructions,
+        pages: before_main_trial_inst,
+        show_clickable_nav: true,
+        button_label_previous: "前へ",
+        button_label_next: "本番に進む",
+        data: { task: 'before_main_trial_inst_tl' },
+    };
+
+    // 練習試行の準備
+    const practice_tiral_settings_two = [
+        {
+            task: "MPD_B_matrix_rating_practice_two",
+            items: [
+                { reference_sentence: "人生は必ずうまく行く", sentence: "人生はギャンブルだ", name: "人生" },
+                { reference_sentence: "時間は貴重だ", sentence: "時間はお金だ", name: "お金" },
+                { reference_sentence: "結婚は関係を冷やし、関係を破壊し、暗い", sentence: "結婚は容器だ", name: "容器" },
+                { reference_sentence: "知識は価値があり、身につけて、あればあるほど良い", sentence: "知識はアクセサリーだ", name: "知識" },
+            ],
+            is_main: false,
+            split_by_rows: false,
+        },
+    ];
+
+    const practice_tiral_settings_seven = [
+        {
+            task: "MPD_B_matrix_rating_practice_seven",
+            items: [
+                { reference_sentence: "人生は必ずうまく行く", sentence: "人生はギャンブルだ", name: "人生" },
+                { reference_sentence: "時間は貴重だ", sentence: "時間はお金だ", name: "お金" },
+                { reference_sentence: "結婚は関係を冷やし、関係を破壊し、暗い", sentence: "結婚は容器だ", name: "容器" },
+                { reference_sentence: "知識は価値があり、身につけて、あればあるほど良い", sentence: "知識はアクセサリーだ", name: "知識" },
+            ],
+            is_main: true,
+            split_by_rows: false,
+        },
+    ];
+
+    // 1ページに提示する行数
+    const NUM_TABLE_ROWS = IS_MAIN ? 50 : 5;
+
+    // 配列をn件ずつに分割する関数
+    const chunkArray = (array, size) => {
+        const chunks = [];
+        for (let i = 0; i < array.length; i += size) {
+            chunks.push(array.slice(i, i + size));
+        }
+        return chunks;
+    };
+
+    // 課題は外だしする
+    const candidate_main_items = main_trials
+        .filter(row => Number(row.CondGID) === effectiveCondGID);
+
+    const selected_main_source_rows = (IS_MAIN && !IS_DEBUG_CONDGID)
+        ? candidate_main_items
+        : jsPsych.randomization.sampleWithoutReplacement(
+            candidate_main_items,
+            Math.min(10, candidate_main_items.length)
+        );
+
+    const filtered_main_items = selected_main_source_rows
+        .map((row, idx) => ({
+            reference_sentence: row.Sentence,
+            sentence: row.Topic + "は" + row.noun_sep_final + "だ",
+
+            StimID: row.StimID,
+            ID: row.ID,
+            RID: row.RID,
+            part_condition: row.part_condition,
+            GID: row.GID,
+            CondGID: row.CondGID,
+            Condition: row.Condition,
+            Topic: row.Topic,
+            Sentence: row.Sentence,
+            noun_sep_final: row.noun_sep_final,
+            freq_bin: row.freq_bin,
+
+            name: `main_item_${effectiveCondGID}_${idx}`
+        }));
+
+    if (filtered_main_items.length === 0) {
+        throw new Error(`CondGID=${effectiveCondGID} に対応する本番刺激が main_trials.js 内に存在しません。`);
+    }
+
+    const main_trial_settings = [
+        {
+            task: "MPD_B_matrix_rating",
+            items: filtered_main_items,
+            is_main: true,
+            split_by_rows: true,
+        },
+    ];
+
+    const PRACTICE_TWO_TOTAL_ITEMS = practice_tiral_settings_two.reduce((sum, setting) => sum + setting.items.length, 0);
+    const PRACTICE_SEVEN_TOTAL_ITEMS = practice_tiral_settings_seven.reduce((sum, setting) => sum + setting.items.length, 0);
+    const MAIN_TOTAL_ITEMS = filtered_main_items.length;
+
+    //settingを入れてtrialを作る
+    const createMatrixTrial = (setting, display_items = null, progress_info = null) => {
+        const items_for_display = display_items !== null
+            ? display_items
+            : setting.items;
+
+        const progress_completed = progress_info !== null ? progress_info.completed : 0;
+        const progress_total = progress_info !== null ? progress_info.total : items_for_display.length;
+
+        const scale_labels = setting.is_main
+            ? [
+                "全く<br>適切でない",
+                "適切でない",
+                "あまり<br>適切でない",
+                "どちらとも<br>いえない",
+                "やや<br>適切である",
+                "適切である",
+                "非常に<br>適切である"
+            ]
+            : [
+                "適切でない",
+                "適切である"
+            ];
+
+        const scale_values = scale_labels.map((_, i) => i + 1);
+        const scale_description = setting.is_main
+            ? '「全く適切でない」から「非常に適切である」の7段階で回答してください。'
+            : '「適切でない」か「適切である」の2択で回答してください。';
+
+        const matrix_trial = {
+            type: jsPsychSurveyHtmlForm,
+            button_label: '次へ',
+
+            preamble: `
+                <div style="position: relative; min-height: 40px; margin-bottom: 20px;">
+                    <div id="progress-text" style="position: absolute; top: 0; right: 0; font-size: 18px; font-weight: bold;">
+                        回答の進捗: ${progress_completed}/${progress_total}
+                    </div>
+                </div>
+                <div style="font-size:22px; margin-bottom:20px;">
+                    呈示されている表の各行について、「言い換え元の文」の特徴を「言い換え先の比喩」がどのくらい適切に捉えているかを評価してください。<br>
+                    それぞれについて、${scale_description}
+                    <br><br>
+                </div>
+            `,
+
+            html: `
+                <style>
+                    .matrix-container {
+                    max-height: 400px;
+                    overflow-y: auto;
+                    border: 1px solid #ccc;
+                    }
+
+                    table.matrix-table {
+                    border-collapse: collapse;
+                    width: 100%;
+                    table-layout: fixed;
+                    }
+
+                    .matrix-table th,
+                    .matrix-table td {
+                    border: 1px solid #ccc;
+                    text-align: center;
+                    padding: 10px;
+                    width: 100px;
+                    cursor: pointer;
+                    }
+
+                    .matrix-table th:first-child,
+                    .matrix-table td:first-child,
+                    .matrix-table th:nth-child(2),
+                    .matrix-table td:nth-child(2) {
+                    width: 220px;
+                    text-align: left;
+                    cursor: default;
+                    }
+
+                    .matrix-table thead th {
+                    position: sticky;
+                    top: 0;
+                    background: white;
+                    z-index: 2;
+                    }
+
+                    .matrix-table tbody tr:nth-child(even) {
+                    background-color: #f2f2f2;
+                    }
+
+                    .matrix-table tbody tr:nth-child(odd) {
+                    background-color: white;
+                    }
+
+                    input[type="radio"] {
+                    transform: scale(1.5);
+                    pointer-events: none;
+                    }
+
+                    td.selected {
+                    background-color: #cce5ff !important;
+                    }
+                </style>
+
+                <div class="matrix-container">
+                    <table class="matrix-table">
+                    <thead>
+                        <tr>
+                        <th>言い換え元の文</th>
+                        <th>言い換え先の比喩</th>
+                        ${scale_labels.map(label => `
+                            <th>${label}</th>
+                        `).join("")}
+                        </tr>
+                    </thead>
+                        ${items_for_display.map((item, i) => `
+                        <tr>
+                            <td>${item.reference_sentence}</td>
+                            <td>${item.sentence}</td>
+                            ${scale_values.map(scale => `
+                            <td data-name="item_${i}">
+                                <input type="radio" name="${item.name}" value="${scale}" required>
+                            </td>
+                            `).join("")}
+                        </tr>
+                        `).join("")}
+                    </table>
+                </div>
+            `,
+            on_load: function(){
+                const updateProgressText = () => {
+                    const answeredCount = Array.from(
+                        document.querySelectorAll('.matrix-table tbody tr')
+                    ).filter(row => row.querySelector('input[type="radio"]:checked')).length;
+
+                    const progressText = document.getElementById('progress-text');
+                    if (progressText) {
+                        progressText.textContent = `回答の進捗: ${progress_completed + answeredCount}/${progress_total}`;
+                    }
+                };
+
+                document.querySelectorAll('.matrix-table td[data-name]').forEach(cell => {
+                    cell.addEventListener('click', function () {
+                        const radio = this.querySelector('input');
+                        const name = radio.name;
+
+                        radio.checked = true;
+
+                        document.querySelectorAll('input[name="'+name+'"]').forEach(r => {
+                            r.parentElement.classList.remove('selected');
+                        });
+
+                        this.classList.add('selected');
+                        updateProgressText();
+                    });
+                });
+
+                updateProgressText();
+            },
+
+            data: {
+                task: setting.task,
+                is_main: setting.is_main,
+                scale_type: setting.is_main ? 7 : 2,
+                progress_completed: progress_completed,
+                progress_total: progress_total,
+                items: items_for_display.map(item => ({
+                    reference_sentence: item.reference_sentence,
+                    sentence: item.sentence,
+                    name: item.name,
+
+                    StimID: item.StimID,
+                    ID: item.ID,
+                    RID: item.RID,
+                    part_condition: item.part_condition,
+                    GID: item.GID,
+                    CondGID: item.CondGID,
+                    Condition: item.Condition,
+                    Topic: item.Topic,
+                    Sentence: item.Sentence,
+                    noun_sep_final: item.noun_sep_final,
+                    freq_bin: item.freq_bin
+                }))
+            }
+        };
+
+        return matrix_trial;
+    };
+
+    const createMatrixTrials = (setting, total_items = null) => {
+        if (!setting.split_by_rows) {
+            return [createMatrixTrial(setting, null, {
+                completed: 0,
+                total: total_items !== null ? total_items : setting.items.length
+            })];
+        }
+
+        const shuffled_items = jsPsych.randomization.shuffle([...setting.items]);
+        const item_chunks = chunkArray(shuffled_items, NUM_TABLE_ROWS);
+
+        return item_chunks.map((chunk, chunk_index) => {
+            const completed_before_this_page = item_chunks
+                .slice(0, chunk_index)
+                .reduce((sum, current_chunk) => sum + current_chunk.length, 0);
+
+            return createMatrixTrial(setting, chunk, {
+                completed: completed_before_this_page,
+                total: total_items !== null ? total_items : setting.items.length
+            });
+        });
+    };
+
+    const practice_trials_two = practice_tiral_settings_two.flatMap((s) => createMatrixTrials(s, PRACTICE_TWO_TOTAL_ITEMS));
+    const practice_trials_two_tl = {timeline: practice_trials_two};
+
+    const practice_trials_seven = practice_tiral_settings_seven.flatMap((s) => createMatrixTrials(s, PRACTICE_SEVEN_TOTAL_ITEMS));
+    const practice_trials_seven_tl = {timeline: practice_trials_seven};
+
+    const main_trial_pages = main_trial_settings.flatMap((s) => createMatrixTrials(s, MAIN_TOTAL_ITEMS));
+    const main_trials_tl = {timeline: main_trial_pages};
+
+    jsPsych.run([FullScreen,
+        task_inst_tl,
+        practice_trials_two_tl,
+        before_practice_trial_seven_inst_tl,
+        practice_trials_seven_tl,
+        before_main_trial_inst_tl,
+        main_trials_tl,
+        debrief]);
+
+  </script>
+</html>

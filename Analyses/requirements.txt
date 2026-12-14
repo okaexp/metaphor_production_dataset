@@ -1,0 +1,5 @@
+# Versions used for the Python verification in this preparation environment.
+# These are not claimed to be the original historical environment.
+numpy==2.3.5
+pandas==2.2.3
+scipy==1.17.0
