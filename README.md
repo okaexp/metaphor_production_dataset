@@ -1,4 +1,4 @@
-# Metaphor Production Dataset (MPD)
+# Metaphor Production Dataset (MPD) - Version 1.0 (2026-12-17)
 
 This repository accompanies the article **A large-scale dataset of Japanese nominal metaphor production under semantic-feature constraints: Aptness norms and cognitive individual differences** by Ryunosuke Oka, Akira Utsumi, and Takashi Kusumi.
 

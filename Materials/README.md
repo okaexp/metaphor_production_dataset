@@ -1,4 +1,4 @@
-# MPD experimental materials — provisional public standalone adaptations
+# MPD experimental materials — Version 1.0 (2026-12-17)
 
 ## Running the programs
 

@@ -1,19 +1,20 @@
-# MPD data dictionary — draft v5 (2026-12-14)
+# MPD data dictionary — Version 1.0 (2026-12-17)
 
-This dictionary documents the 15 candidate CSVs in `Norms/` and `Datasets/`. The original analysis (Processed v14) and frozen public IDs are unchanged. All files are UTF-8 CSV (some may contain a UTF-8 BOM); headers are in the first row. Text fields preserve Japanese strings. Empty text fields may represent empty responses or inapplicable fields; empty numeric aptness/similarity fields denote missing or inapplicable values, not zero. Counts and 0/1 indicators use explicit zeros. Do not convert literal lexical strings into missing values. Read text columns without automatic NA conversion and parse numeric columns explicitly.
+This dictionary documents the 15 CSV files in `Norms/` and `Datasets/`. All files are UTF-8 CSV (some may contain a UTF-8 BOM); headers are in the first row. Text fields preserve Japanese strings. Empty text fields may represent empty responses or inapplicable fields; empty numeric aptness/similarity fields denote missing or inapplicable values, not zero. Counts and 0/1 indicators use explicit zeros. Read text columns without automatic NA conversion to preserve literal strings, and parse numeric columns explicitly.
 
 ## Joining and analysis units
 
-- Join A and C by `participant_id`; B has independent `rater_id`. Never link B raters to A/C participants by their ID numbers.
-- Join all stimulus-level files by `description_id`; `topic_id` alone does not identify a unique description. A–B normative pairing is exact `description_id` + `vehicle` (A token column `normalized_vehicle`). No additional spelling harmonization.
+- Join A and C by `participant_id`; B has independent `rater_id`. Both are randomly assigned public IDs, not recruitment IDs. Do not link B raters to A/C participants by their ID numbers.
+- Join all stimulus-level files by `description_id`; `topic_id` alone does not identify a unique description. Join Study A tokens to aptness norms by `description_id` and exact matching of `normalized_vehicle` (A) to `vehicle` (norms).
 - Join A tokens to responses by participant, description, trial and original slot. All main trials, including trials with zero retained slots, are in the response file. Count participants, slots, tokens and pairs separately.
-- B has 5,817 stimulus IDs but 5,815 normed pairs. Pool individual ratings for identical description–vehicle pairs; use actual IDs and rating groups for reliability.
+- Study B has 5,817 stimulus IDs corresponding to 5,815 distinct rated description–vehicle pairs. Pool individual ratings for identical pairs; use stimulus IDs and rating groups for reliability.
 - Use available normed tokens within each original slot, then equal-weight available slots for Q1. Q2 is original slot 1 only. Participant-level Q1 is the unweighted mean of available trial Q1s; do not treat missing values as zero. There are 10,345 valid Q1 trials and 7,946 valid Q2 trials among 12,720 linked trials.
-- Participant coverage per description divides the number of producers with at least one normed token by producers with at least one valid normalized token (not all allocated trials). E1's historical lexical types differ from the descriptive noun dataset; use the frozen E1 input for manuscript reproduction.
+- Participant coverage per description divides the number of producers with at least one normed token by producers with at least one valid normalized token (not all allocated trials).
+- First-response diversity uses response-level lexical types and a response set that differs slightly from the normalized noun-token dataset. Use the supplied diversity data to reproduce the reported analyses.
 
 ## Demographic record selection
 
-Study A uses the adopted historical first occurrence in original-then-additional recruitment-file order. Study C uses the original Table 3 rule: remove two Qualtrics metadata rows, trim the ID, restrict to completed records (`Finished == 1`), sort by ID and `StartDate`, and keep the earliest record for each ID. Study B uses the same completed-record/earliest-start rule, as confirmed by the author on 2026-12-14. Among the 583 accepted B raters, 604 completed records corresponded to their source IDs (21 redundant records). No ties on ID and start time were found. Only age and gender from the selected record are released in this candidate; no source ID, date, time or recruitment metadata. Study B demographic statistics must use one row per rater, not one row per rating: 226 men, 357 women; age M = 41.5111492281, sample SD = 9.5767542811, range 20–70 (reported M = 41.51, SD = 9.58). This changes only demographic reporting, not ratings, inclusion, norms or analysis results. The B selection is a confirmed release decision, not a recovered historical script.
+For Study A, the first demographic record per participant was selected, with the initial recruitment file preceding the additional recruitment file. For Studies B and C, the earliest completed demographic record (by start time) was selected for each participant. Study B provides age and gender; count each rater only once when calculating demographic statistics.
 
 ## Files and variables
 
@@ -23,17 +24,17 @@ One row per feature description; 360 rows, 120 topics × 3 conditions. Key: `des
 
 | Column | Definition |
 |---|---|
-| `description_id` | Unique feature-description ID; join to Norms/MPD_stimuli.csv. |
-| `topic_id` | Original numeric topic ID (1–120). |
+| `description_id` | Unique feature-description ID. |
+| `topic_id` | Numeric topic ID (1–120). |
 | `condition` | Feature-description condition: One, HighThree, or LowThree. |
 | `topic` | Japanese topic string. |
 | `description` | Japanese feature description as presented. |
-| `feature_1` | First semantic feature; wording retained from the stimulus audit. |
+| `feature_1` | First semantic feature. |
 | `feature_2` | Second semantic feature; blank for One. |
 | `feature_3` | Third semantic feature; blank for One. |
-| `mean_feature_similarity` | Frozen mean pairwise cosine similarity (Ruri-small) among the three semantic features; blank for One. |
+| `mean_feature_similarity` | Mean pairwise cosine similarity (Ruri-small) among the three semantic features; blank for One. |
 | `list_id` | Study A stimulus list (A–L). |
-| `original_rid` | Original RID (historical stimulus identifier); not a unique description key. |
+| `original_rid` | Original stimulus RID; not a unique description key. |
 
 ### `Norms/MPD_vehicle_norms.csv`
 
@@ -42,7 +43,7 @@ One row per distinct description–vehicle pair; 24,373 rows (18,558 A-only, 5,8
 | Column | Definition |
 |---|---|
 | `description_id` | Unique feature-description ID; join to Norms/MPD_stimuli.csv. |
-| `topic_id` | Original numeric topic ID (1–120). |
+| `topic_id` | Numeric topic ID (1–120). |
 | `condition` | Feature-description condition: One, HighThree, or LowThree. |
 | `topic` | Japanese topic string. |
 | `description` | Japanese feature description as presented. |
@@ -58,12 +59,12 @@ One row per distinct description–vehicle pair; 24,373 rows (18,558 A-only, 5,8
 
 ### `Datasets/StudyA_participants.csv`
 
-One row per accepted Study A participant; 602 rows. Key: `participant_id`. Demographics: first occurrence in the historical original-then-additional recruitment file order.
+One row per accepted Study A participant; 602 rows. Key: `participant_id`. See Demographic record selection for the selection rule.
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
-| `age` | Age in years at the study in this file. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
+| `age` | Age in years at Study A. |
 | `gender` | Reported gender: male or female. |
 | `education` | Ordinal education code: 1 junior high school, 2 high school, 3 junior college/vocational school, 4 university, 5 graduate school. |
 | `list_id` | Study A stimulus list (A–L). |
@@ -75,16 +76,16 @@ One row per allocated original response slot; 90,300 rows. Key: `participant_id`
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `description_id` | Unique feature-description ID; join to Norms/MPD_stimuli.csv. |
 | `trial_number` | Original main-trial index (6–35); not renumbered to 1–30. |
 | `slot` | Original response slot (1–5); slot 1 is the first response, not the first retained slot. |
 | `response` | Original free-text response (empty string if blank). |
-| `response_retained_historical` | Historical retained response; empty for nonretained slots. Four historical text discrepancies from the raw response are retained as distinct fields. |
+| `response_retained_historical` | Response text used in preprocessing; empty for excluded slots. May differ from the original `response` text. |
 | `focus_duration_ms` | Accumulated input-field focus duration, milliseconds; not response latency. |
-| `valid_slot` | 1 = historically retained; 0 = excluded. |
+| `valid_slot` | 1 = retained; 0 = excluded. |
 | `exclusion_reason` | Empty for retained slots; otherwise blank, duration_le_1000, or duration_outside_3sd. |
-| `first_response_type_for_E1` | Frozen E1 lexical type for original slot 1 (multiple nouns combined into one type); empty if not available. E1 uses its own historical input, not the descriptive token filter. |
+| `first_response_type_for_E1` | Lexical type used for first-response diversity analysis (original slot 1; multiple nouns combined into one type). Empty if unavailable. The response set differs slightly from the normalized noun-token dataset. |
 
 ### `Datasets/StudyA_production_tokens.csv`
 
@@ -92,37 +93,37 @@ One row per retained normalized noun token; 44,645 rows. Key: `participant_id`, 
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `description_id` | Unique feature-description ID; join to Norms/MPD_stimuli.csv. |
 | `trial_number` | Original main-trial index (6–35); not renumbered to 1–30. |
 | `slot` | Original response slot (1–5); slot 1 is the first response, not the first retained slot. |
 | `token_index` | Index of retained noun within original slot (1-based), not index over all extracted nouns. |
-| `extracted_noun` | Pre-normalization noun from historical P10_B noun extraction. |
+| `extracted_noun` | Extracted noun before normalization. |
 | `normalized_vehicle` | Final context-specific normalized vehicle; join to Norms/MPD_vehicle_norms.csv as vehicle using description_id. |
 
 ### `Datasets/StudyB_aptness_ratings.csv`
 
-One row per accepted rater × actual stimulus ID; 94,219 rows, 583 raters, 5,817 stimulus IDs, 36 groups. Key: `rater_id`, `stimulus_id`. Demographics repeat across rating rows; count each rater once for demographic statistics.
+One row per accepted rater × stimulus ID; 94,219 rows, 583 raters, 5,817 stimulus IDs, 36 groups. Key: `rater_id`, `stimulus_id`. Demographics repeat across rating rows; count each rater once for demographic statistics.
 
 | Column | Definition |
 |---|---|
 | `rater_id` | Independent random public Study B rater ID, R0001–R0583. Not linkable to A/C IDs. |
-| `rating_group` | Original rating group CondGID (1–36). |
-| `stimulus_id` | Original Study B StimID. Two pairs of stimulus IDs share the same description and vehicle; retain actual IDs for reliability. |
+| `rating_group` | Rating group (1–36). |
+| `stimulus_id` | Study B stimulus ID. Two pairs of stimulus IDs share the same description and vehicle; use stimulus IDs for reliability calculations. |
 | `description_id` | Unique feature-description ID; join to Norms/MPD_stimuli.csv. |
 | `vehicle` | Normalized Japanese metaphor vehicle; exact text match within description_id. |
 | `aptness_rating` | Individual seven-point aptness rating (integer 1–7). |
-| `practice_score` | Number correct on first four binary practice questions (3 or 4 for accepted PASS3 raters). |
+| `practice_score` | Number correct on the first four binary practice questions (3 or 4 for included raters). |
 | `age` | Age in years, selected from the earliest completed Study B demographic record. |
 | `gender` | Reported gender (male/female), from the same selected demographic record. |
 
 ### `Datasets/StudyC_cognitive_scores.csv`
 
-One row per linked Study C participant; 424 rows, all a subset of Study A. Key: `participant_id`. All six totals are frozen adopted values.
+One row per linked Study C participant; 424 rows, all a subset of Study A. Key: `participant_id`.
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `RPMS` | Total correct (0–12). |
 | `FA` | Total correct (0–11). |
 | `animal_fluency` | Count of valid, nonduplicate animal names. |
@@ -139,10 +140,10 @@ One row per Study A main trial for the 424 linked participants; 12,720 rows. Key
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `description_id` | Unique feature-description ID; join to Norms/MPD_stimuli.csv. |
 | `trial_number` | Original main-trial index (6–35); not renumbered to 1–30. |
-| `topic_id` | Original numeric topic ID (1–120). |
+| `topic_id` | Numeric topic ID (1–120). |
 | `condition` | Feature-description condition: One, HighThree, or LowThree. |
 | `n_valid_slots` | Number of retained response slots in the trial (0–5), before noun extraction. |
 | `Q1` | Mean normed noun aptness within original slots, then mean across available slots of the trial. Blank if no normed token. |
@@ -150,19 +151,19 @@ One row per Study A main trial for the 424 linked participants; 12,720 rows. Key
 
 ### `Datasets/E1_360_sentence_diversity.csv`
 
-One row per description; 360 rows. Frozen E1 model input including historical rarefaction. Key: `description_id`.
+One row per description; 360 rows. First-response diversity measures, including the rarefied values used in the reported analyses. Key: `description_id`.
 
 | Column | Definition |
 |---|---|
 | `description_id` | Unique feature-description ID; join to Norms/MPD_stimuli.csv. |
-| `topic_id` | Original numeric topic ID (1–120). |
+| `topic_id` | Numeric topic ID (1–120). |
 | `condition` | Feature-description condition: One, HighThree, or LowThree. |
-| `n_valid_first` | Number of historical nonempty first-response lexical types, counting participants; total 16,942. |
-| `n_types` | Number of distinct E1 lexical types in the description. |
+| `n_valid_first` | Number of nonempty first-response lexical types, counting participants; total 16,942. |
+| `n_types` | Number of distinct first-response lexical types in the description. |
 | `shannon_bits` | Observed Shannon entropy (base 2). |
 | `effective_types` | 2 raised to shannon_bits. |
-| `shannon_rarefied_bits` | Mean Shannon entropy across 200 historical samples without replacement of 28 observations (seed 20261111). |
-| `shannon_rarefied_sd` | SD of Shannon entropy across the 200 historical samples. |
+| `shannon_rarefied_bits` | Mean Shannon entropy across 200 samples of 28 observations drawn without replacement (seed 20261111). |
+| `shannon_rarefied_sd` | SD of Shannon entropy across the 200 samples. |
 | `effective_types_rarefied` | 2 raised to shannon_rarefied_bits. |
 | `min_sample_n_for_rarefaction` | Number of observations sampled per description (28). |
 
@@ -172,7 +173,7 @@ One row per participant × item; 5,088 rows (424 × 12). Key: `participant_id`, 
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `item_id` | Sequential item number 1–12 in the original ordered item key. |
 | `score` | Correctness (0 incorrect, 1 correct). Stimuli, response options and answer keys excluded. |
 
@@ -182,7 +183,7 @@ One row per participant × item; 4,664 rows (424 × 11). Key: `participant_id`, 
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `item_id` | Original FA stimulus ID (not consecutive). |
 | `selected_option` | Selected answer option (1–8). |
 | `score` | Correctness (0 incorrect, 1 correct). |
@@ -193,11 +194,11 @@ One row per nonempty response token; 4,684 rows. Key: `participant_id`, `token_p
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `token_position` | Position in the original answer split on Japanese comma (、), 1-based; gaps can occur. |
 | `response_token` | Original response token. |
 | `normalized_token` | NFKC-normalized token with whitespace removed. |
-| `canonical_token` | Effective representative form used in the adopted scoring. |
+| `canonical_token` | Canonical form used for scoring. |
 | `valid` | 1 = valid category response, 0 = invalid. |
 | `duplicate` | 1 = canonical form previously occurred in same response, 0 = not a duplicate. |
 | `score` | 1 = valid and nonduplicate, 0 = not counted. |
@@ -208,11 +209,11 @@ One row per nonempty response token; 3,769 rows. Key: `participant_id`, `token_p
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `token_position` | Position in the original answer split on Japanese comma (、), 1-based; gaps can occur. |
 | `response_token` | Original response token. |
 | `normalized_token` | NFKC-normalized token with whitespace removed. |
-| `canonical_token` | Effective representative form used in the adopted scoring. |
+| `canonical_token` | Canonical form used for scoring. |
 | `valid` | 1 = valid category response, 0 = invalid. |
 | `duplicate` | 1 = canonical form previously occurred in same response, 0 = not a duplicate. |
 | `score` | 1 = valid and nonduplicate, 0 = not counted. |
@@ -223,13 +224,13 @@ One row per participant × item; 8,480 rows (424 × 20). Key: `participant_id`, 
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `item_id` | Sequential item number 1–20, original trial indices 3–22. |
 | `word1` | First Japanese stimulus word. |
 | `word2` | Second Japanese stimulus word. |
 | `response` | Original free-text response. |
-| `bert_score` | Saved BERT score (0, 1, or 2). |
-| `final_score` | Adopted final item score (0, 1, or 2). |
+| `bert_score` | BERT-generated item score (0, 1, or 2). |
+| `final_score` | Final item score (0, 1, or 2). |
 | `score_source` | Provenance: model_unreviewed, propagated_exact_word_pair_answer, direct_review_consensus, or direct_review_adjudicated_conflict. |
 
 ### `Datasets/StudyC_task_responses/Vocabulary.csv`
@@ -238,6 +239,6 @@ One row per participant × item; 8,480 rows (424 × 20). Key: `participant_id`, 
 
 | Column | Definition |
 |---|---|
-| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C; never a recruitment ID. |
+| `participant_id` | Random public participant ID, P0001–P0602. Same ID across Studies A and C. |
 | `item_id` | Sequential item number 1–20, original trial indices 3–22. |
-| `score` | Adopted item score (0, 1, or 2). Stimulus words, selected responses and keys excluded. |
+| `score` | Item score (0, 1, or 2). Stimulus words, selected responses and keys excluded. |
